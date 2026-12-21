@@ -148,21 +148,21 @@ public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
 	private static List<VariableDefinition> BuildVariables()
 	{
 		var list = new List<VariableDefinition>();
-		foreach (var (key, label) in new[] { ("session", "5-hour"), ("week", "Weekly"), ("model_week", "Weekly (model)") })
+		foreach (var (key, label) in new[] { ("session", "Claude 5-hour"), ("week", "Claude weekly"), ("model_week", "Claude weekly (model)") })
 		{
-			list.Add(Num($"{key}_pct", $"{label} used %", $"Claude {label} limit: percent used."));
-			list.Add(Num($"{key}_left_pct", $"{label} left %", $"Claude {label} limit: percent left."));
+			list.Add(Num($"{key}_pct", $"{label} used %", $"{label} limit: percent used."));
+			list.Add(Num($"{key}_left_pct", $"{label} left %", $"{label} limit: percent left."));
 			list.Add(Txt($"{key}_reset_in", $"{label} resets in", $"Time until the {label} limit resets, e.g. 1h 20m."));
 			list.Add(Txt($"{key}_reset_at", $"{label} resets at", $"When the {label} limit resets, local time, e.g. 14:00 or Mon 14:00."));
 			list.Add(Txt($"{key}_severity", $"{label} level", "normal, warning or critical."));
 			list.Add(Col($"{key}_color", $"{label} colour", "Green below the warning level, yellow from it, red from the critical level, grey when unknown."));
 		}
-		list.Add(Txt("model_week_name", "Weekly (model) name", "Which model the per-model weekly limit applies to, e.g. Fable or Opus."));
-		list.Add(Txt("summary", "Summary", "Short text: 5h 42% · Wk 61%."));
-		list.Add(Txt("plan", "Plan", "Your Claude plan, e.g. pro or max."));
-		list.Add(Txt("status", "Status", "ok, signed_out, login_expired, rate_limited, error or starting."));
-		list.Add(Txt("updated", "Updated", "Local time of the last good reading, e.g. 14:05."));
-		list.Add(Col("status_color", "Status colour", "Green when the numbers are fresh, grey otherwise."));
+		list.Add(Txt("model_week_name", "Claude weekly (model) name", "Which model the per-model weekly limit applies to, e.g. Fable or Opus."));
+		list.Add(Txt("summary", "Claude summary", "Short text: 5h 42% · Wk 61%."));
+		list.Add(Txt("plan", "Claude plan", "Your Claude plan, e.g. pro or max."));
+		list.Add(Txt("status", "Claude usage status", "ok, signed_out, login_expired, rate_limited, error or starting."));
+		list.Add(Txt("updated", "Claude usage updated", "Local time of the last good reading, e.g. 14:05."));
+		list.Add(Col("status_color", "Claude usage status colour", "Green when the numbers are fresh, grey otherwise."));
 		return list;
 	}
 
