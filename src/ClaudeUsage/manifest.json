@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "io.tokiolabs.claude-usage",
   "name": "Claude Usage",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Your Claude 5-hour and weekly usage as variables: percent used and left, reset times, and a colour per limit for tile backgrounds. Reads Claude Code's login from the macOS Keychain.",
   "icon": "Assets/icon.svg",
   "entrypoints": {

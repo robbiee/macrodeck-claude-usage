@@ -13,7 +13,7 @@ namespace ClaudeUsage;
 /// Polls the usage endpoint every 5 minutes; countdowns are recomputed on every read, so they tick
 /// between polls without extra requests.
 /// </summary>
-public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
+public sealed partial class UsageIntegration : IPluginIntegration, IVariableProvider
 {
 	internal static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
 	private static readonly TimeSpan BackoffInterval = TimeSpan.FromMinutes(15);
@@ -93,6 +93,7 @@ public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
 			}
 			_status = status;
 
+			UsageChanged?.Invoke(this, EventArgs.Empty);
 			if (_context is { } context)
 			{
 				try { await context.Variables.RequestRefreshAsync(ct); } catch (Exception) { /* host will read on its own schedule */ }
@@ -248,7 +249,8 @@ public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
 /// <summary>Button action: fetch usage now (at most once a minute).</summary>
 internal sealed class RefreshAction(UsageIntegration integration) : IActionDefinition
 {
-	public string Id => "refresh-usage";
+	public const string ActionId = "refresh-usage";
+	public string Id => ActionId;
 	public LocalizedText Name => LocalizedText.FromLiteral("Refresh Claude usage");
 	public LocalizedText Description => LocalizedText.FromLiteral("Fetch the current Claude usage now (at most once a minute).");
 	public IReadOnlyList<ActionParameter> Parameters { get; } = [];

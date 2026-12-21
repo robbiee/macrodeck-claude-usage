@@ -20,6 +20,23 @@ Private, Tokio Labs. Owner: Robert. Started 2026-12-21 (plan: Claude-dev `docs/p
 - Colours use the thresholds Anthropic sends (`meter`: warning 75 %, critical 90 % today):
   green below warning, yellow from warning, red from critical, grey when unknown.
 
+## Ready-made widgets (1.1)
+
+In Macro Deck: add a widget and pick one of these from **Select Widget Type**:
+
+| Widget | Shows |
+|---|---|
+| Claude 5-hour | ring with % used, colour by level, time until reset |
+| Claude weekly | the same for the weekly limit, with the reset day and time |
+| Claude weekly (model) | the per-model weekly limit (e.g. Fable), if the plan has one |
+| Claude overview | 5-hour and weekly rings side by side, plus the model limit |
+
+Tapping a widget refreshes (at most once a minute) unless you give it your own action. Background and
+text colour come from the widget's normal appearance settings. Previews: `macrodeck-plugin preview render
+--project src/ClaudeUsage` (sample numbers, no network).
+
+![widgets](docs/widgets.png)
+
 ## Variables
 
 All names start with `claude_usage_`. In a tile label write `{{ vars.claude_usage_week_pct }} %`.
