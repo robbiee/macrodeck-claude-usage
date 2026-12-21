@@ -4,7 +4,7 @@ Shows your Claude plan usage on Macro Deck tiles: the **5-hour** limit, the **we
 **per-model weekly** limit (e.g. Fable/Opus), each as percent used/left, time to reset, reset time and a
 colour. Built for Macro Deck 3.1 on macOS (Apple Silicon).
 
-Private, Tokio Labs. Owner: Robert. Started 2026-12-21 (plan: Claude-dev `docs/plans/macrodeck-claude-usage.md`).
+Published by Tokio Labs.
 
 ## How it works
 
