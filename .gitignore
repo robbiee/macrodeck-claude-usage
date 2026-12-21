@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+.macrodeck-dev-state/
+*.user
+.DS_Store

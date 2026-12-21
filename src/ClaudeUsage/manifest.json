@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schemas.macro-deck.app/plugin-manifest-v1.schema.json",
+  "manifestVersion": 1,
+  "id": "io.tokiolabs.claude-usage",
+  "name": "Claude Usage",
+  "version": "1.0.0",
+  "description": "Your Claude 5-hour and weekly usage as variables: percent used and left, reset times, and a colour per limit for tile backgrounds. Reads Claude Code's login from the macOS Keychain.",
+  "icon": "Assets/icon.svg",
+  "entrypoints": {
+    "osx-arm64": {
+      "executable": "runtimes/osx-arm64/ClaudeUsage.dll",
+      "runtime": {
+        "kind": "FrameworkDependent",
+        "dotnetVersion": "10.0"
+      }
+    }
+  },
+  "publisher": {
+    "name": "Tokio Labs"
+  },
+  "license": "Proprietary",
+  "compatibility": {
+    "macroDeck": ">=3.1.0"
+  },
+  "permissions": [
+    "host:variables",
+    "net:outbound",
+    "process:spawn"
+  ]
+}
