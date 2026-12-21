@@ -17,7 +17,7 @@ internal sealed class UsageClient(HttpClient http)
 	private const string KeychainService = "Claude Code-credentials";
 	private static readonly Uri UsageUri = new("https://api.anthropic.com/api/oauth/usage");
 
-	internal sealed record Result(UsageStatus Status, UsageSnapshot? Snapshot, string Detail);
+	internal sealed record Result(UsageStatus Status, UsageSnapshot? Snapshot, string Detail, TimeSpan? RetryAfter = null);
 
 	public async Task<Result> FetchAsync(CancellationToken ct)
 	{
@@ -45,7 +45,9 @@ internal sealed class UsageClient(HttpClient http)
 		}
 		if (response.StatusCode == HttpStatusCode.TooManyRequests)
 		{
-			return new Result(UsageStatus.RateLimited, null, "usage endpoint said 429");
+			var h = response.Headers.RetryAfter;
+			TimeSpan? retry = h?.Delta ?? (h?.Date is { } d ? d - DateTimeOffset.UtcNow : null);
+			return new Result(UsageStatus.RateLimited, null, $"usage endpoint said 429, retry after {retry?.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) ?? "?"} s", retry);
 		}
 		if (!response.IsSuccessStatusCode)
 		{

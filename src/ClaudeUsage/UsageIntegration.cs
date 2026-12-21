@@ -64,24 +64,25 @@ public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
 	{
 		while (!ct.IsCancellationRequested)
 		{
-			var wait = await PollOnceAsync(ct) ? PollInterval : BackoffInterval;
+			var wait = await PollOnceAsync(ct);
 			try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { return; }
 		}
 	}
 
-	/// <summary>One poll. Returns false when the next poll should back off (rate limited).</summary>
-	internal async Task<bool> PollOnceAsync(CancellationToken ct, bool force = false)
+	/// <summary>One poll. Returns how long to wait before the next one: the normal interval, or when
+	/// rate limited the server's Retry-After (kept between 1 and 60 minutes), else 15 minutes.</summary>
+	internal async Task<TimeSpan> PollOnceAsync(CancellationToken ct, bool force = false)
 	{
-		if (!await _pollLock.WaitAsync(0, ct)) return true;
+		if (!await _pollLock.WaitAsync(0, ct)) return PollInterval;
 		try
 		{
 			// A forced refresh (button) still never asks more than once a minute.
-			if (force && DateTimeOffset.UtcNow - _lastPoll < TimeSpan.FromMinutes(1)) return true;
+			if (force && DateTimeOffset.UtcNow - _lastPoll < TimeSpan.FromMinutes(1)) return PollInterval;
 			_lastPoll = DateTimeOffset.UtcNow;
 
 			UsageClient.Result result;
 			try { result = await _client.FetchAsync(ct); }
-			catch (OperationCanceledException) when (ct.IsCancellationRequested) { return true; }
+			catch (OperationCanceledException) when (ct.IsCancellationRequested) { return PollInterval; }
 			catch (Exception ex) { result = new UsageClient.Result(UsageStatus.Error, null, ex.GetType().Name); }
 
 			if (result.Snapshot is not null) _snapshot = result.Snapshot;
@@ -96,7 +97,9 @@ public sealed class UsageIntegration : IPluginIntegration, IVariableProvider
 			{
 				try { await context.Variables.RequestRefreshAsync(ct); } catch (Exception) { /* host will read on its own schedule */ }
 			}
-			return result.Status != UsageStatus.RateLimited;
+			if (result.Status != UsageStatus.RateLimited) return PollInterval;
+			var retry = result.RetryAfter ?? BackoffInterval;
+			return retry < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : retry > TimeSpan.FromMinutes(60) ? TimeSpan.FromMinutes(60) : retry;
 		}
 		finally
 		{
