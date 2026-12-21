@@ -19,6 +19,7 @@
     "name": "Tokio Labs"
   },
   "license": "Proprietary",
+  "repository": "https://github.com/robbiee/macrodeck-claude-usage",
   "compatibility": {
     "macroDeck": ">=3.1.0"
   },
@@ -26,5 +27,10 @@
     "host:variables",
     "net:outbound",
     "process:spawn"
-  ]
+  ],
+  "ai": {
+    "interaction": false,
+    "generatedContent": false,
+    "generatedAssets": false
+  }
 }
