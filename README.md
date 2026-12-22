@@ -1,10 +1,17 @@
 # Claude Usage — Macro Deck 3 plugin
 
+<a href="https://macro-deck.app/store/io.tokiolabs.claude-usage">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.macro-deck.app/branding/Open%20in%20the%20Macro%20Deck%20Store%20Badge%20Dark.png">
+    <img alt="Open in the Macro Deck Store" src="https://assets.macro-deck.app/branding/Open%20in%20the%20Macro%20Deck%20Store%20Badge%20Light.png" height="56">
+  </picture>
+</a>
+
 Shows your Claude plan usage on Macro Deck tiles: the **5-hour** limit, the **weekly** limit and the
 **per-model weekly** limit (e.g. Fable/Opus), each as percent used/left, time to reset, reset time and a
 colour. Built for Macro Deck 3.1 on macOS (Apple Silicon).
 
-Published by Tokio Labs.
+Published by tokiolabs.
 
 ## How it works
 
@@ -85,3 +92,8 @@ macrodeck-plugin test --artifact dist/io.tokiolabs.claude-usage-<version>.macroD
   Keychain changes).
 - **Develop without installing:** turn on Developer Mode in Macro Deck, then
   `dotnet run --launch-profile "Macro Deck - Real Host"` in `src/ClaudeUsage` and approve the pairing prompt.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The icon and store screenshot were made with AI assistance, as the
+manifest's `ai` block declares. Not affiliated with or endorsed by Anthropic or Macro Deck.
