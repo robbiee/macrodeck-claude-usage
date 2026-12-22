@@ -15,3 +15,5 @@ jobs:
       source: src/ClaudeUsage
       changelog: ${{ github.event.release.body }}
       test-path: macrodeck-claude-usage.slnx
+      # macos-latest runners were often not acquired for lack of capacity; a pinned Apple silicon image.
+      runners: '{"osx-arm64": "macos-15"}'
