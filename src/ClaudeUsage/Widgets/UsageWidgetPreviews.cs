@@ -24,6 +24,6 @@ internal static class UsageWidgetPreviews
 	[UiPreview("Overview", View = nameof(UsageWidgetView), Profile = UiPreviewProfiles.Widget)]
 	public static UiElement Overview() => Of(UsageWidgetTypes.OverviewId, UsageIntegration.SampleModel());
 
-	[UiPreview("Signed out", View = nameof(UsageWidgetView), Profile = UiPreviewProfiles.Widget)]
-	public static UiElement SignedOut() => Of(UsageWidgetTypes.SessionId, UsageWidgetModel.Build(null, "signed_out", DateTimeOffset.Now, null, null));
+	[UiPreview("No data yet", View = nameof(UsageWidgetView), Profile = UiPreviewProfiles.Widget)]
+	public static UiElement NoData() => Of(UsageWidgetTypes.SessionId, UsageWidgetModel.Build(null, "no_data", DateTimeOffset.Now, null, null));
 }

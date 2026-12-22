@@ -2,9 +2,9 @@
   "$schema": "https://schemas.macro-deck.app/plugin-manifest-v1.schema.json",
   "manifestVersion": 1,
   "id": "io.tokiolabs.claude-usage",
-  "name": "Claude Usage",
-  "version": "1.1.0",
-  "description": "Your Claude 5-hour and weekly usage as variables: percent used and left, reset times, and a colour per limit for tile backgrounds. Reads Claude Code's login from the macOS Keychain.",
+  "name": "Claude Usage for Mac",
+  "version": "1.2.0",
+  "description": "Your Claude 5-hour and weekly usage as variables and widgets: percent used and left, reset times, and a colour per limit. Reads the usage Claude Code caches on your Mac: no login, no Keychain, no network.",
   "icon": "Assets/icon.svg",
   "entrypoints": {
     "osx-arm64": {
@@ -25,8 +25,8 @@
   },
   "permissions": [
     "host:variables",
-    "net:outbound",
-    "process:spawn"
+    "process:spawn",
+    "fs:user-files"
   ],
   "ai": {
     "interaction": false,

@@ -10,33 +10,32 @@ namespace ClaudeUsage;
 /// <summary>
 /// Publishes Claude usage (5-hour session, weekly, per-model weekly) as Macro Deck variables, so any
 /// tile can show any single value, several values, or take its colour from a *_color variable.
-/// Polls the usage endpoint every 5 minutes; countdowns are recomputed on every read, so they tick
-/// between polls without extra requests.
+/// Reads Claude Code's own usage cache every minute; when that is older than 5 minutes, asks Claude Code
+/// to refresh it (claude -p /usage). Countdowns are recomputed on every read.
 /// </summary>
 public sealed partial class UsageIntegration : IPluginIntegration, IVariableProvider
 {
-	internal static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
-	private static readonly TimeSpan BackoffInterval = TimeSpan.FromMinutes(15);
+	internal static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(1);
+	internal static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(5);
+	private static readonly TimeSpan ForcedRefreshGap = TimeSpan.FromMinutes(1);
 	private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(30);
 
 	internal const string Green = "#22c55e", Yellow = "#eab308", Red = "#ef4444", Grey = "#6b7280";
 
 	private readonly ILogger _logger;
-	private readonly UsageClient _client;
+	private readonly UsageReader _reader;
 	private readonly SemaphoreSlim _pollLock = new(1, 1);
 	private IIntegrationContext? _context;
 	private CancellationTokenSource? _cts;
 
 	private volatile UsageSnapshot? _snapshot;
 	private volatile string _status = "starting";
-	private DateTimeOffset _lastPoll = DateTimeOffset.MinValue;
+	private DateTimeOffset _lastRefresh = DateTimeOffset.MinValue;
 
 	public UsageIntegration(ILogger logger)
 	{
 		_logger = logger.ForContext<UsageIntegration>();
-		var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-		http.DefaultRequestHeaders.UserAgent.ParseAdd("macrodeck-claude-usage/1.0");
-		_client = new UsageClient(http);
+		_reader = new UsageReader(UsageReader.DefaultConfigPath());
 		Actions = [new RefreshAction(this)];
 		Variables = BuildVariables();
 	}
@@ -69,27 +68,36 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 		}
 	}
 
-	/// <summary>One poll. Returns how long to wait before the next one: the normal interval, or when
-	/// rate limited the server's Retry-After (kept between 1 and 60 minutes), else 15 minutes.</summary>
+	/// <summary>One poll: read the cache; if it is stale (or the button asked), let Claude Code refresh it
+	/// first. Claude Code is asked at most every 5 minutes, or once a minute from the button.</summary>
 	internal async Task<TimeSpan> PollOnceAsync(CancellationToken ct, bool force = false)
 	{
 		if (!await _pollLock.WaitAsync(0, ct)) return PollInterval;
 		try
 		{
-			// A forced refresh (button) still never asks more than once a minute.
-			if (force && DateTimeOffset.UtcNow - _lastPoll < TimeSpan.FromMinutes(1)) return PollInterval;
-			_lastPoll = DateTimeOffset.UtcNow;
-
-			UsageClient.Result result;
-			try { result = await _client.FetchAsync(ct); }
+			UsageReader.Result result;
+			try
+			{
+				result = await _reader.ReadAsync(ct);
+				var age = DateTimeOffset.UtcNow - (result.Snapshot?.FetchedAt ?? DateTimeOffset.MinValue);
+				var sinceRefresh = DateTimeOffset.UtcNow - _lastRefresh;
+				if ((force && sinceRefresh >= ForcedRefreshGap) || (age > StaleAfter && sinceRefresh >= StaleAfter))
+				{
+					_lastRefresh = DateTimeOffset.UtcNow;
+					var outcome = await UsageReader.RefreshAsync(ct);
+					if (outcome != "ok") _logger.Information("Usage refresh: {Outcome}", outcome);
+					result = await _reader.ReadAsync(ct);
+				}
+			}
 			catch (OperationCanceledException) when (ct.IsCancellationRequested) { return PollInterval; }
-			catch (Exception ex) { result = new UsageClient.Result(UsageStatus.Error, null, ex.GetType().Name); }
+			catch (Exception ex) { result = new UsageReader.Result(UsageStatus.Error, null, ex.GetType().Name); }
 
 			if (result.Snapshot is not null) _snapshot = result.Snapshot;
-			var status = StatusText(result.Status);
-			if (status != _status || result.Status != UsageStatus.Ok)
+			// A failed read keeps the last good numbers on screen.
+			var status = result.Status == UsageStatus.Error && _snapshot is not null ? "ok" : StatusText(result.Status);
+			if (status != _status)
 			{
-				_logger.Information("Usage poll: {Status} ({Detail})", status, result.Detail);
+				_logger.Information("Usage read: {Status} ({Detail})", status, result.Detail);
 			}
 			_status = status;
 
@@ -98,9 +106,7 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 			{
 				try { await context.Variables.RequestRefreshAsync(ct); } catch (Exception) { /* host will read on its own schedule */ }
 			}
-			if (result.Status != UsageStatus.RateLimited) return PollInterval;
-			var retry = result.RetryAfter ?? BackoffInterval;
-			return retry < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : retry > TimeSpan.FromMinutes(60) ? TimeSpan.FromMinutes(60) : retry;
+			return PollInterval;
 		}
 		finally
 		{
@@ -111,9 +117,7 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 	private static string StatusText(UsageStatus s) => s switch
 	{
 		UsageStatus.Ok => "ok",
-		UsageStatus.SignedOut => "signed_out",
-		UsageStatus.TokenExpired => "login_expired",
-		UsageStatus.RateLimited => "rate_limited",
+		UsageStatus.NoData => "no_data",
 		UsageStatus.Starting => "starting",
 		_ => "error"
 	};
@@ -161,9 +165,9 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 		list.Add(Txt("model_week_name", "Claude weekly (model) name", "Which model the per-model weekly limit applies to, e.g. Fable or Opus."));
 		list.Add(Txt("summary", "Claude summary", "Short text: 5h 42% · Wk 61%."));
 		list.Add(Txt("plan", "Claude plan", "Your Claude plan, e.g. pro or max."));
-		list.Add(Txt("status", "Claude usage status", "ok, signed_out, login_expired, rate_limited, error or starting."));
-		list.Add(Txt("updated", "Claude usage updated", "Local time of the last good reading, e.g. 14:05."));
-		list.Add(Col("status_color", "Claude usage status colour", "Green when the numbers are fresh, grey otherwise."));
+		list.Add(Txt("status", "Claude usage status", "ok, no_data (use Claude Code once), error or starting."));
+		list.Add(Txt("updated", "Claude usage updated", "Local time Claude Code last fetched the usage, e.g. 14:05."));
+		list.Add(Col("status_color", "Claude usage status colour", "Green when the numbers are under 15 minutes old, grey otherwise."));
 		return list;
 	}
 
@@ -175,7 +179,8 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 		switch (id)
 		{
 			case "status": return VariableReading.Of(status);
-			case "status_color": return VariableReading.Of(status == "ok" ? Green : Grey);
+			case "status_color":
+				return VariableReading.Of(status == "ok" && snap is not null && now - snap.FetchedAt < TimeSpan.FromMinutes(15) ? Green : Grey);
 			case "plan": return snap?.Plan is { } p ? VariableReading.Of(p) : VariableReading.Unavailable;
 			case "updated":
 				return snap is null ? VariableReading.Unavailable
@@ -246,13 +251,13 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 	}
 }
 
-/// <summary>Button action: fetch usage now (at most once a minute).</summary>
+/// <summary>Button action: ask Claude Code for fresh usage now (at most once a minute).</summary>
 internal sealed class RefreshAction(UsageIntegration integration) : IActionDefinition
 {
 	public const string ActionId = "refresh-usage";
 	public string Id => ActionId;
 	public LocalizedText Name => LocalizedText.FromLiteral("Refresh Claude usage");
-	public LocalizedText Description => LocalizedText.FromLiteral("Fetch the current Claude usage now (at most once a minute).");
+	public LocalizedText Description => LocalizedText.FromLiteral("Ask Claude Code for the current usage now (at most once a minute).");
 	public IReadOnlyList<ActionParameter> Parameters { get; } = [];
 	public IActionExecutor CreateExecutor() => new Executor(integration);
 

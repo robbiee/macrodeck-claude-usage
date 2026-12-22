@@ -1,4 +1,4 @@
-# Claude Usage — Macro Deck 3 plugin
+# Claude Usage for Mac — Macro Deck 3 plugin
 
 <a href="https://macro-deck.app/store/io.tokiolabs.claude-usage">
   <picture>
@@ -13,18 +13,35 @@ colour. Built for Macro Deck 3.1 on macOS (Apple Silicon).
 
 Published by tokiolabs.
 
+## Requirements
+
+- A Mac with Apple Silicon (M1 or later).
+- Macro Deck 3.1 or later.
+- [Claude Code](https://claude.com/claude-code) installed and signed in with a Claude plan (Pro or Max).
+  The plan's limits are what the plugin shows; an API key login has no such limits.
+
+## Install
+
+In Macro Deck open **Plugins**, search the Store for **Claude Usage for Mac** and install it. The
+widgets and variables are ready right away; if Claude Code has never shown its usage on this Mac,
+the tiles say "use Claude Code once" until it has.
+
+To remove it: Macro Deck → Plugins → Claude Usage for Mac → Uninstall. It leaves nothing behind.
+
 ## How it works
 
-- Every **5 minutes** the plugin reads Claude Code's login from the macOS Keychain (item
-  `Claude Code-credentials`, via `/usr/bin/security`) and calls `GET https://api.anthropic.com/api/oauth/usage`
-  — the endpoint Claude Code's `/usage` uses. It is **undocumented** and may change; the parser reads the
-  `limits[]` list and falls back to `five_hour` / `seven_day`. If neither is there, `status` becomes `error`
-  and the last good numbers stay.
-- The login is used for that one request only: never logged, written to disk or sent anywhere but
-  `api.anthropic.com`. The plugin never refreshes the login; Claude Code does that when it runs. If the login
-  has expired, `status` is `login_expired` until you next use Claude Code.
-- Countdowns are recomputed every 30 s between polls, without extra requests. Rate limited → waits 15 min.
-- Colours use the thresholds Anthropic sends (`meter`: warning 75 %, critical 90 % today):
+- Claude Code keeps a copy of your plan usage in its own config file, `~/.claude.json`
+  (`cachedUsageUtilization`), and updates it while you use it. Every **minute** the plugin reads that
+  copy: the 5-hour, weekly and per-model weekly limits, their reset times and the warning levels.
+- When the copy is more than **5 minutes** old (or you tap a widget), the plugin runs
+  `claude -p /usage`, Claude Code's own usage command, so Claude Code refreshes it. That command sends
+  no prompt and uses none of your plan. It runs with hooks turned off and saves no session, so it does
+  not show up in your Claude Code history or in other tools that watch your sessions.
+- The plugin never reads your login, the Keychain or any token, and sends nothing over the network
+  itself. It only reads the usage fields of `~/.claude.json` and never writes to it.
+- A limit whose reset time has passed shows 0 % until Claude Code reports the new window.
+- Countdowns are recomputed every 30 s.
+- Colours use the thresholds Claude Code reports (`meter`: warning 75 %, critical 90 % today):
   green below warning, yellow from warning, red from critical, grey when unknown.
 
 ## Ready-made widgets (1.1)
@@ -40,7 +57,7 @@ In Macro Deck: add a widget and pick one of these from **Select Widget Type**:
 
 Tapping a widget refreshes (at most once a minute) unless you give it your own action. Background and
 text colour come from the widget's normal appearance settings. Previews: `macrodeck-plugin preview render
---project src/ClaudeUsage` (sample numbers, no network).
+--project src/ClaudeUsage` (sample numbers).
 
 ![widgets](docs/widgets.png)
 
@@ -58,10 +75,10 @@ All names start with `claude_usage_`. In a tile label write `{{ vars.claude_usag
 | `…_color` | `#22c55e` / `#eab308` / `#ef4444` / grey `#6b7280` (Color variable, for tile backgrounds) |
 
 Plus `claude_usage_model_week_name` (e.g. `Fable`), `_summary` (`5h 42% · Wk 61%`), `_plan`, `_status`
-(`ok`, `signed_out`, `login_expired`, `rate_limited`, `error`, `starting`), `_updated` (time of the last good
-read) and `_status_color` (green when fresh, grey otherwise).
+(`ok`, `no_data`, `error`, `starting`), `_updated` (when Claude Code last fetched the usage) and
+`_status_color` (green when that was under 15 minutes ago, grey otherwise).
 
-Action: **Refresh Claude usage** (fetch now; at most once a minute).
+Action: **Refresh Claude usage** (ask Claude Code for fresh numbers now; at most once a minute).
 
 ## Tile examples
 
@@ -82,16 +99,11 @@ cd ../.. && dotnet test                         # parser / formatting tests
 macrodeck-plugin test --artifact dist/io.tokiolabs.claude-usage-<version>.macroDeckPlugin   # conformance
 ```
 
-## Install, update, remove
+## Develop
 
-- **Install / update:** bump `version` in `src/ClaudeUsage/manifest.json`, build, then open the
-  `.macroDeckPlugin` file with Macro Deck (Plugins → install from file). It is **unsigned**: Macro Deck asks you
-  to confirm and marks it "unverified" — expected for a private plugin. macOS may ask once to allow Keychain
-  access ("security wants to use … Claude Code-credentials"): choose **Always Allow**.
-- **Remove:** Macro Deck → Plugins → Claude Usage → Uninstall. Nothing else is left behind (no files, no
-  Keychain changes).
-- **Develop without installing:** turn on Developer Mode in Macro Deck, then
-  `dotnet run --launch-profile "Macro Deck - Real Host"` in `src/ClaudeUsage` and approve the pairing prompt.
+Turn on Developer Mode in Macro Deck, then run `dotnet run --launch-profile "Macro Deck - Real Host"` in
+`src/ClaudeUsage` and approve the pairing prompt. A GitHub release runs `.github/workflows/release.yml`,
+which builds, tests, runs the conformance suite and uploads the build to the Creator Portal.
 
 ## License
 

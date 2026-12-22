@@ -29,10 +29,8 @@ internal sealed record UsageWidgetModel(
 		// A message replaces the reset line when the numbers can't be trusted or there are none yet.
 		var notice = status switch
 		{
-			"signed_out" => "sign in to Claude Code",
-			"login_expired" => "Claude Code login expired",
+			"no_data" => "use Claude Code once",
 			"starting" when snap is null => "loading…",
-			"rate_limited" when snap is null => "waiting…",
 			"error" when snap is null => "no data",
 			_ => null,
 		};

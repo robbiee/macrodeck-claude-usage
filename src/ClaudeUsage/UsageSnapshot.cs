@@ -1,9 +1,10 @@
 namespace ClaudeUsage;
 
-/// <summary>One limit from the usage response (5-hour session, weekly, or a per-model weekly limit).</summary>
+/// <summary>One limit from the cached usage (5-hour session, weekly, or a per-model weekly limit).</summary>
 internal sealed record LimitReading(double Percent, DateTimeOffset? ResetsAt, string Severity, string? Label = null);
 
-/// <summary>The last good answer from the usage endpoint, plus the thresholds it sent.</summary>
+/// <summary>The last good reading of Claude Code's usage cache, plus its thresholds. FetchedAt is when
+/// Claude Code fetched it.</summary>
 internal sealed record UsageSnapshot(
 	LimitReading? Session,
 	LimitReading? Week,
@@ -18,8 +19,6 @@ internal enum UsageStatus
 {
 	Starting,
 	Ok,
-	SignedOut,
-	TokenExpired,
-	RateLimited,
+	NoData,
 	Error
 }
