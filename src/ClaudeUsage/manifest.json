@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "io.tokiolabs.claude-usage",
   "name": "Claude Usage for Mac",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Your Claude 5-hour and weekly usage as variables and widgets: percent used and left, reset times, and a colour per limit. Reads the usage Claude Code caches on your Mac: no login, no Keychain, no network.",
   "icon": "Assets/icon.svg",
   "entrypoints": {

@@ -114,4 +114,19 @@ public class UsageTests
 			.ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
 		Assert.That(r.Status, Is.EqualTo(UsageStatus.NoData));
 	}
+
+	[TestCase("""{"loggedIn": true, "authMethod": "claude.ai"}""", "SignedIn")]
+	[TestCase("""{"loggedIn": false}""", "SignedOut")]
+	[TestCase("Not logged in", "Unknown")]
+	[TestCase("", "Unknown")]
+	public void Reads_only_the_signed_in_flag(string output, string expected)
+		=> Assert.That(UsageReader.ParseLogin(output).ToString(), Is.EqualTo(expected));
+
+	[Test]
+	public void Signed_out_tells_the_user_to_sign_in()
+	{
+		var model = ClaudeUsage.Widgets.UsageWidgetModel.Build(null, "signed_out", DateTimeOffset.UtcNow, null, null);
+		Assert.That(model.Notice, Does.Contain("sign in").And.Contain("Terminal"));
+		Assert.That(model.Session.Caption, Is.EqualTo(model.Notice));
+	}
 }

@@ -29,6 +29,8 @@ internal sealed record UsageWidgetModel(
 		// A message replaces the reset line when the numbers can't be trusted or there are none yet.
 		var notice = status switch
 		{
+			"signed_out" => "sign in: run claude in Terminal",
+			"no_claude" => "install Claude Code",
 			"no_data" => "use Claude Code once",
 			"starting" when snap is null => "loading…",
 			"error" when snap is null => "no data",

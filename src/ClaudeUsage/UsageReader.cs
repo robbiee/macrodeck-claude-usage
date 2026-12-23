@@ -175,8 +175,42 @@ internal static Result Parse(JsonElement root, string? plan)
 	/// </summary>
 	public static async Task<string> RefreshAsync(CancellationToken ct)
 	{
+		var run = await RunClaudeAsync(["-p", "/usage", "--no-session-persistence", "--settings", """{"disableAllHooks":true}"""], ct);
+		return run.Outcome;
+	}
+
+	/// <summary>Whether Claude Code is installed and signed in.</summary>
+	internal enum Login { SignedIn, SignedOut, NotInstalled, Unknown }
+
+	/// <summary>
+	/// Asks Claude Code whether it is signed in (<c>claude auth status</c>). Only the "loggedIn" field of
+	/// the answer is read; the rest is discarded and never logged.
+	/// </summary>
+	public static async Task<Login> LoginStatusAsync(CancellationToken ct)
+	{
+		var run = await RunClaudeAsync(["auth", "status"], ct);
+		return run.Outcome == "claude command not found" ? Login.NotInstalled : ParseLogin(run.Output);
+	}
+
+	internal static Login ParseLogin(string output)
+	{
+		try
+		{
+			using var doc = JsonDocument.Parse(output);
+			return doc.RootElement.TryGetProperty("loggedIn", out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
+				? (v.GetBoolean() ? Login.SignedIn : Login.SignedOut)
+				: Login.Unknown;
+		}
+		catch (JsonException)
+		{
+			return Login.Unknown;
+		}
+	}
+
+	private static async Task<(string Outcome, string Output)> RunClaudeAsync(string[] args, CancellationToken ct)
+	{
 		var claude = FindClaude();
-		if (claude is null) return "claude command not found";
+		if (claude is null) return ("claude command not found", "");
 
 		var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 		var work = Path.Combine(Path.GetTempPath(), "macrodeck-claude-usage");
@@ -190,32 +224,29 @@ internal static Result Parse(JsonElement root, string? plan)
 			RedirectStandardError = true,
 			UseShellExecute = false
 		};
-		foreach (var a in new[] { "-p", "/usage", "--no-session-persistence", "--settings", """{"disableAllHooks":true}""" })
-		{
-			psi.ArgumentList.Add(a);
-		}
+		foreach (var a in args) psi.ArgumentList.Add(a);
 		// Macro Deck may start plugins with a short PATH; an npm install of claude needs node on it.
 		psi.Environment["PATH"] = string.Join(':', $"{home}/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
 			Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin");
 
 		using var process = Process.Start(psi);
-		if (process is null) return "could not start claude";
+		if (process is null) return ("could not start claude", "");
 		process.StandardInput.Close();
 		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		timeout.CancelAfter(TimeSpan.FromSeconds(60));
 		try
 		{
-			var drainOut = process.StandardOutput.ReadToEndAsync(timeout.Token);
-			var drainErr = process.StandardError.ReadToEndAsync(timeout.Token);
+			var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+			var errors = process.StandardError.ReadToEndAsync(timeout.Token);
 			await process.WaitForExitAsync(timeout.Token);
-			await Task.WhenAll(drainOut, drainErr);
-			return process.ExitCode == 0 ? "ok" : $"claude exit {process.ExitCode}";
+			await Task.WhenAll(output, errors);
+			return (process.ExitCode == 0 ? "ok" : $"claude exit {process.ExitCode}", output.Result);
 		}
 		catch (OperationCanceledException)
 		{
 			try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
 			if (ct.IsCancellationRequested) throw;
-			return "claude timed out";
+			return ("claude timed out", "");
 		}
 	}
 }

@@ -24,7 +24,7 @@ Published by tokiolabs.
 
 In Macro Deck open **Plugins**, search the Store for **Claude Usage for Mac** and install it. The
 widgets and variables are ready right away; if Claude Code has never shown its usage on this Mac,
-the tiles say "use Claude Code once" until it has.
+the tiles say "use Claude Code once" until it has. If Claude Code is not signed in, they say so.
 
 To remove it: Macro Deck → Plugins → Claude Usage for Mac → Uninstall. It leaves nothing behind.
 
@@ -39,6 +39,10 @@ To remove it: Macro Deck → Plugins → Claude Usage for Mac → Uninstall. It 
   not show up in your Claude Code history or in other tools that watch your sessions.
 - The plugin never reads your login, the Keychain or any token, and sends nothing over the network
   itself. It only reads the usage fields of `~/.claude.json` and never writes to it.
+- If the copy stays old after that, the plugin runs `claude auth status` to see whether Claude Code is
+  signed in (it reads only the yes/no answer). Signed out, the tiles say **"sign in: run claude in
+  Terminal"**: open Terminal, run `claude` and sign in with your Claude account. Not installed, they say
+  "install Claude Code".
 - A limit whose reset time has passed shows 0 % until Claude Code reports the new window.
 - Countdowns are recomputed every 30 s.
 - Colours use the thresholds Claude Code reports (`meter`: warning 75 %, critical 90 % today):
@@ -59,7 +63,7 @@ Tapping a widget refreshes (at most once a minute) unless you give it your own a
 text colour come from the widget's normal appearance settings. Previews: `macrodeck-plugin preview render
 --project src/ClaudeUsage` (sample numbers).
 
-![widgets](docs/widgets.png)
+![The four widgets on a real deck](docs/widgets.png)
 
 ## Variables
 
@@ -75,7 +79,7 @@ All names start with `claude_usage_`. In a tile label write `{{ vars.claude_usag
 | `…_color` | `#22c55e` / `#eab308` / `#ef4444` / grey `#6b7280` (Color variable, for tile backgrounds) |
 
 Plus `claude_usage_model_week_name` (e.g. `Fable`), `_summary` (`5h 42% · Wk 61%`), `_plan`, `_status`
-(`ok`, `no_data`, `error`, `starting`), `_updated` (when Claude Code last fetched the usage) and
+(`ok`, `no_data`, `signed_out`, `no_claude`, `error`, `starting`), `_updated` (when Claude Code last fetched the usage) and
 `_status_color` (green when that was under 15 minutes ago, grey otherwise).
 
 Action: **Refresh Claude usage** (ask Claude Code for fresh numbers now; at most once a minute).
@@ -107,5 +111,6 @@ which builds, tests, runs the conformance suite and uploads the build to the Cre
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The icon and store screenshot were made with AI assistance, as the
-manifest's `ai` block declares. Not affiliated with or endorsed by Anthropic or Macro Deck.
+MIT, see [LICENSE](LICENSE). The icon was made with AI assistance, as the manifest's `ai` block declares.
+The screenshots are unedited captures (only cropped) of the plugin running on a real deck in the Macro Deck
+app. Not affiliated with or endorsed by Anthropic or Macro Deck.

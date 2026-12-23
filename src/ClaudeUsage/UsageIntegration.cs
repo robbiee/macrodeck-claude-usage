@@ -31,6 +31,7 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 	private volatile UsageSnapshot? _snapshot;
 	private volatile string _status = "starting";
 	private DateTimeOffset _lastRefresh = DateTimeOffset.MinValue;
+	private UsageReader.Login _login = UsageReader.Login.Unknown;
 
 	public UsageIntegration(ILogger logger)
 	{
@@ -87,6 +88,10 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 					var outcome = await UsageReader.RefreshAsync(ct);
 					if (outcome != "ok") _logger.Information("Usage refresh: {Outcome}", outcome);
 					result = await _reader.ReadAsync(ct);
+					// Still nothing fresh: find out whether Claude Code is installed and signed in, so the
+					// tiles can say what to do instead of showing old or no numbers.
+					var fresh = result.Snapshot is { } now && DateTimeOffset.UtcNow - now.FetchedAt <= StaleAfter;
+					_login = fresh ? UsageReader.Login.SignedIn : await UsageReader.LoginStatusAsync(ct);
 				}
 			}
 			catch (OperationCanceledException) when (ct.IsCancellationRequested) { return PollInterval; }
@@ -94,7 +99,12 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 
 			if (result.Snapshot is not null) _snapshot = result.Snapshot;
 			// A failed read keeps the last good numbers on screen.
-			var status = result.Status == UsageStatus.Error && _snapshot is not null ? "ok" : StatusText(result.Status);
+			var status = _login switch
+			{
+				UsageReader.Login.SignedOut => "signed_out",
+				UsageReader.Login.NotInstalled => "no_claude",
+				_ => result.Status == UsageStatus.Error && _snapshot is not null ? "ok" : StatusText(result.Status)
+			};
 			if (status != _status)
 			{
 				_logger.Information("Usage read: {Status} ({Detail})", status, result.Detail);
@@ -165,7 +175,7 @@ public sealed partial class UsageIntegration : IPluginIntegration, IVariableProv
 		list.Add(Txt("model_week_name", "Claude weekly (model) name", "Which model the per-model weekly limit applies to, e.g. Fable or Opus."));
 		list.Add(Txt("summary", "Claude summary", "Short text: 5h 42% · Wk 61%."));
 		list.Add(Txt("plan", "Claude plan", "Your Claude plan, e.g. pro or max."));
-		list.Add(Txt("status", "Claude usage status", "ok, no_data (use Claude Code once), error or starting."));
+		list.Add(Txt("status", "Claude usage status", "ok, no_data (use Claude Code once), signed_out (sign in to Claude Code in Terminal), no_claude (Claude Code not installed), error or starting."));
 		list.Add(Txt("updated", "Claude usage updated", "Local time Claude Code last fetched the usage, e.g. 14:05."));
 		list.Add(Col("status_color", "Claude usage status colour", "Green when the numbers are under 15 minutes old, grey otherwise."));
 		return list;
