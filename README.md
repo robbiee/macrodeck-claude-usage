@@ -111,6 +111,13 @@ which builds, tests, runs the conformance suite and uploads the build to the Cre
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The icon was made with AI assistance, as the manifest's `ai` block declares.
-The screenshots are unedited captures (only cropped) of the plugin running on a real deck in the Macro Deck
-app. Not affiliated with or endorsed by Anthropic or Macro Deck.
+MIT, see [LICENSE](LICENSE). AI assistance, as the manifest's `ai` block declares:
+
+- **Icon:** made with AI assistance.
+- **Store banner** ([docs/store-banner.png](docs/store-banner.png)): the layout (icon, name, three
+  bullet points) was made with AI assistance; the deck in it is a real, unedited screenshot from a phone,
+  only cropped by the frame.
+- **Screenshots** (the Store screenshots and the picture in this README): real, unedited captures of the
+  plugin running on a deck in the Macro Deck app; at most cropped. No AI was used for them.
+
+Not affiliated with or endorsed by Anthropic or Macro Deck.
